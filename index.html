@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unit 5: At the Park - Memory Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle, #fef3c7 0%, #fbbf24 100%);
+            min-height: screen;
+        }
+        h1 { font-family: 'Luckiest+Guy', cursive; }
+        
+        .perspective-1000 { perspective: 1000px; }
+        .card-inner {
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .card-inner.is-flipped { transform: rotateY(180deg); }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+        }
+        .card-back { transform: rotateY(180deg); }
+        
+        .matched {
+            animation: match-pulse 0.5s ease-out forwards;
+            border-color: #22c55e !important;
+        }
+        @keyframes match-pulse {
+            0% { transform: scale(1) rotateY(180deg); }
+            50% { transform: scale(1.1) rotateY(180deg); }
+            100% { transform: scale(1) rotateY(180deg); }
+        }
+    </style>
+</head>
+<body class="p-4 flex flex-col items-center">
+
+    <!-- Header & Stats -->
+    <div class="max-w-4xl w-full text-center mb-6">
+        <h1 class="text-4xl md:text-5xl text-orange-700 mb-2 drop-shadow-md">UNIT 5: AT THE PARK</h1>
+        <p class="text-orange-900 font-bold mb-4 uppercase tracking-widest">Memory Challenge</p>
+        
+        <div class="flex justify-center gap-8 mb-4">
+            <div class="bg-white/80 backdrop-blur px-6 py-2 rounded-full shadow-md border-b-4 border-orange-300">
+                <span class="text-sm uppercase text-orange-600 block leading-tight">Turns</span>
+                <span id="turns" class="text-2xl font-bold text-orange-800">0</span>
+            </div>
+            <div class="bg-white/80 backdrop-blur px-6 py-2 rounded-full shadow-md border-b-4 border-orange-300">
+                <span class="text-sm uppercase text-orange-600 block leading-tight">Timer</span>
+                <span id="timer" class="text-2xl font-bold text-orange-800">00:00</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Grid -->
+    <div id="game-grid" class="grid grid-cols-3 md:grid-cols-4 gap-4 max-w-2xl w-full perspective-1000">
+        <!-- Cards will be injected here -->
+    </div>
+
+    <!-- Win Modal -->
+    <div id="win-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-[3rem] p-8 max-w-sm w-full text-center shadow-2xl border-t-8 border-orange-500">
+            <div class="text-7xl mb-4">🎉</div>
+            <h2 class="text-3xl font-black text-orange-800 mb-2">WELL DONE!</h2>
+            <p id="final-stats" class="text-slate-600 mb-6 font-medium"></p>
+            <button onclick="resetGame()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-black py-4 rounded-2xl shadow-lg transition-all transform active:scale-95">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const VOCAB = [
+            { 
+                id: 'tree', 
+                word: 'TREE', 
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16"><rect x="42" y="60" width="16" height="30" fill="#78350f"/><circle cx="50" cy="45" r="25" fill="#22c55e"/><circle cx="35" cy="55" r="15" fill="#16a34a"/><circle cx="65" cy="55" r="15" fill="#16a34a"/></svg>`
+            },
+            { 
+                id: 'seesaw', 
+                word: 'SEESAW', 
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16"><path d="M20 70 L80 50" stroke="#f97316" stroke-width="6" fill="none"/><path d="M50 60 L40 85 L60 85 Z" fill="#64748b"/><circle cx="20" cy="70" r="5" fill="#ef4444"/><circle cx="80" cy="50" r="5" fill="#3b82f6"/></svg>`
+            },
+            { 
+                id: 'slide', 
+                word: 'SLIDE', 
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16"><path d="M20 85 L20 30 M20 35 C40 35 40 85 80 85" stroke="#3b82f6" stroke-width="6" fill="none"/><line x1="10" y1="85" x2="30" y2="85" stroke="#64748b" stroke-width="4"/></svg>`
+            },
+            { 
+                id: 'goal', 
+                word: 'GOAL', 
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16"><rect x="15" y="30" width="70" height="55" stroke="#94a3b8" stroke-width="3" fill="none"/><path d="M15 30 L85 30 L85 85 M15 30 L15 85" stroke="#000" stroke-width="4" fill="none"/><path d="M15 45 H85 M15 60 H85 M30 30 V85 M45 30 V85 M60 30 V85 M75 30 V85" stroke="#cbd5e1" stroke-width="1"/></svg>`
+            },
+            { 
+                id: 'pool', 
+                word: 'POOL', 
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16"><ellipse cx="50" cy="65" rx="40" ry="20" fill="#38bdf8"/><path d="M20 40 L20 60 M25 40 L25 55" stroke="#94a3b8" stroke-width="3"/></svg>`
+            },
+            { 
+                id: 'frisbee', 
+                word: 'FRISBEE', 
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16"><ellipse cx="50" cy="50" rx="40" ry="12" fill="#ec4899"/><ellipse cx="50" cy="46" rx="35" ry="8" fill="#f472b6" stroke="#fff" stroke-width="1"/></svg>`
+            }
+        ];
+
+        let cards = [];
+        let flippedCards = [];
+        let matchedCount = 0;
+        let turns = 0;
+        let timer = 0;
+        let timerInterval;
+
+        function initGame() {
+            // Create pairs: one text card, one image card
+            const deck = [];
+            VOCAB.forEach(item => {
+                deck.push({ ...item, type: 'image' });
+                deck.push({ ...item, type: 'word' });
+            });
+
+            // Shuffle
+            cards = deck.sort(() => Math.random() - 0.5);
+            
+            const grid = document.getElementById('game-grid');
+            grid.innerHTML = '';
+
+            cards.forEach((card, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'relative h-32 md:h-40 perspective-1000';
+                cardEl.innerHTML = `
+                    <div class="card-inner w-full h-full relative pointer-events-auto shadow-lg rounded-2xl border-b-4 border-orange-200" data-index="${index}">
+                        <div class="card-front bg-orange-400 rounded-2xl flex items-center justify-center text-4xl text-white font-bold">?</div>
+                        <div class="card-back bg-white rounded-2xl flex flex-col items-center justify-center p-2 border-4 border-transparent">
+                            ${card.type === 'image' ? card.svg : `<span class="text-orange-600 font-black text-sm md:text-lg text-center leading-tight">${card.word}</span>`}
+                        </div>
+                    </div>
+                `;
+                
+                cardEl.querySelector('.card-inner').addEventListener('click', function() {
+                    flipCard(this, index);
+                });
+                
+                grid.appendChild(cardEl);
+            });
+
+            startTimer();
+        }
+
+        function flipCard(cardInner, index) {
+            if (flippedCards.length === 2 || cardInner.classList.contains('is-flipped') || cardInner.classList.contains('matched')) return;
+
+            cardInner.classList.add('is-flipped');
+            flippedCards.push({ element: cardInner, data: cards[index] });
+
+            if (flippedCards.length === 2) {
+                turns++;
+                document.getElementById('turns').innerText = turns;
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            
+            if (card1.data.id === card2.data.id) {
+                // Match found
+                card1.element.classList.add('matched');
+                card2.element.classList.add('matched');
+                matchedCount++;
+                speak(card1.data.word);
+                flippedCards = [];
+
+                if (matchedCount === VOCAB.length) {
+                    endGame();
+                }
+            } else {
+                // No match
+                setTimeout(() => {
+                    card1.element.classList.remove('is-flipped');
+                    card2.element.classList.remove('is-flipped');
+                    flippedCards = [];
+                }, 1000);
+            }
+        }
+
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                utterance.rate = 0.9;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function startTimer() {
+            timer = 0;
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timer++;
+                const mins = Math.floor(timer / 60).toString().padStart(2, '0');
+                const secs = (timer % 60).toString().padStart(2, '0');
+                document.getElementById('timer').innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            const timeStr = document.getElementById('timer').innerText;
+            document.getElementById('final-stats').innerText = `You finished in ${timeStr} with ${turns} turns.`;
+            document.getElementById('win-modal').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            matchedCount = 0;
+            turns = 0;
+            flippedCards = [];
+            document.getElementById('turns').innerText = '0';
+            document.getElementById('win-modal').classList.add('hidden');
+            initGame();
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
